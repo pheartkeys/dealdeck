@@ -33,6 +33,7 @@ interface LiveCallCockpitProps {
   onUpdateStack: (overrides: Partial<StackData>) => void;
   onLockAndJumpToLoi: () => void;
   onCloseCockpit: () => void;
+  hideHeader?: boolean;
 }
 
 const STRUCTURES: CreativeStructure[] = [
@@ -51,6 +52,7 @@ export const LiveCallCockpit: React.FC<LiveCallCockpitProps> = ({
   onUpdateStack,
   onLockAndJumpToLoi,
   onCloseCockpit,
+  hideHeader = false,
 }) => {
   const { listing, call1, questionnaire, stack, scoring, agentMetadata } = session;
   const isAgent = listing.contactRole === 'Agent';
@@ -276,6 +278,7 @@ We have capital allocated to acquire one property in ${listing.city} this week b
   return (
     <div className="space-y-4">
       {/* Top Cockpit Command Strip */}
+      {!hideHeader && (
       <div className="p-3.5 bg-slate-900 border border-slate-800 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
@@ -336,6 +339,7 @@ We have capital allocated to acquire one property in ${listing.city} this week b
           </button>
         </div>
       </div>
+      )}
 
       {/* Upstream AI Agent Handoff Brief Banner (if lead originated from an AI agent) */}
       {agentMetadata && (

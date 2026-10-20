@@ -6,7 +6,7 @@ import { UnifiedIntakeHub } from './components/UnifiedIntakeHub';
 import { KanbanBoard } from './components/KanbanBoard';
 import { LeftCalculatorDrawer } from './components/LeftCalculatorDrawer';
 import { RightOutreachDrawer, RightDrawerTab } from './components/RightOutreachDrawer';
-import { LiveCallCockpit } from './components/LiveCallCockpit';
+import { BottomCockpitDrawer } from './components/BottomCockpitDrawer';
 import { PerformanceDashboard } from './components/PerformanceDashboard';
 import { PrintableDealSummary } from './components/PrintableDealSummary';
 import { initAuth } from './services/workspaceService';
@@ -35,9 +35,11 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>('kanban');
 
-  // Constant Purpose Drawers: Left = Calculator & Stack, Right = Outreach, Scripts & LOI
+  // Constant Purpose Drawers:
+  // Left = Calculator & Stack, Right = Outreach, Scripts & LOI, Bottom = Fullscreen-Width In-Call Cockpit
   const [isLeftDrawerOpen, setIsLeftDrawerOpen] = useState(false);
   const [isRightDrawerOpen, setIsRightDrawerOpen] = useState(false);
+  const [isBottomCockpitOpen, setIsBottomCockpitOpen] = useState(false);
   const [rightDrawerTab, setRightDrawerTab] = useState<RightDrawerTab>('outreach');
 
   // Unified Intake Hub state
@@ -100,7 +102,7 @@ export default function App() {
       setViewMode('kanban');
       setIsIntakeExpanded(true);
     } else if (action === 'cockpit') {
-      setViewMode('cockpit');
+      setIsBottomCockpitOpen(true);
     } else if (stageParam) {
       const stg = Number(stageParam);
       if (stg === 7) {
@@ -123,11 +125,21 @@ export default function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'c') {
-        setViewMode((prev) => (prev === 'cockpit' ? 'kanban' : 'cockpit'));
+        setIsLeftDrawerOpen(false);
+        setIsRightDrawerOpen(false);
+        setIsBottomCockpitOpen((prev) => !prev);
       } else if (e.key === '[') {
+        setIsRightDrawerOpen(false);
+        setIsBottomCockpitOpen(false);
         setIsLeftDrawerOpen((prev) => !prev);
       } else if (e.key === ']') {
+        setIsLeftDrawerOpen(false);
+        setIsBottomCockpitOpen(false);
         setIsRightDrawerOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setIsBottomCockpitOpen(false);
+        setIsLeftDrawerOpen(false);
+        setIsRightDrawerOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -232,12 +244,20 @@ export default function App() {
         isLeftDrawerOpen={isLeftDrawerOpen}
         onToggleLeftDrawer={() => {
           setIsRightDrawerOpen(false);
+          setIsBottomCockpitOpen(false);
           setIsLeftDrawerOpen((prev) => !prev);
         }}
         isRightDrawerOpen={isRightDrawerOpen}
         onToggleRightDrawer={() => {
           setIsLeftDrawerOpen(false);
+          setIsBottomCockpitOpen(false);
           setIsRightDrawerOpen((prev) => !prev);
+        }}
+        isBottomCockpitOpen={isBottomCockpitOpen}
+        onToggleBottomCockpit={() => {
+          setIsLeftDrawerOpen(false);
+          setIsRightDrawerOpen(false);
+          setIsBottomCockpitOpen((prev) => !prev);
         }}
         isIntakeExpanded={isIntakeExpanded}
         onToggleIntakeExpanded={() => setIsIntakeExpanded((prev) => !prev)}
@@ -256,6 +276,7 @@ export default function App() {
         isOpen={isLeftDrawerOpen}
         onToggle={() => {
           setIsRightDrawerOpen(false);
+          setIsBottomCockpitOpen(false);
           setIsLeftDrawerOpen((prev) => !prev);
         }}
         session={session}
@@ -265,6 +286,7 @@ export default function App() {
         onUpdateQuestionnaireAnswer={updateQuestionnaireAnswer}
         onJumpToLoiInRightDrawer={() => {
           setIsLeftDrawerOpen(false);
+          setIsBottomCockpitOpen(false);
           setRightDrawerTab('loi');
           setIsRightDrawerOpen(true);
         }}
@@ -277,6 +299,7 @@ export default function App() {
         onChangeTab={setRightDrawerTab}
         onToggle={() => {
           setIsLeftDrawerOpen(false);
+          setIsBottomCockpitOpen(false);
           setIsRightDrawerOpen((prev) => !prev);
         }}
         session={session}
@@ -289,13 +312,39 @@ export default function App() {
         onDeleteStickyNote={deleteStickyNote}
         onLaunchCockpit={() => {
           setIsRightDrawerOpen(false);
-          setViewMode('cockpit');
+          setIsBottomCockpitOpen(true);
         }}
         onOpenPrintModal={() => setIsPrintModalOpen(true)}
       />
 
-      {/* Center Workspace: Kanban Lifecycle Board + Unified Intake OR Split-View In-Call Cockpit */}
-      <main className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 py-3.5 space-y-3.5">
+      {/* Constant Purpose Fullscreen-Width Bottom Drawer: Split-View In-Call Cockpit */}
+      <BottomCockpitDrawer
+        isOpen={isBottomCockpitOpen}
+        onToggle={() => {
+          setIsLeftDrawerOpen(false);
+          setIsRightDrawerOpen(false);
+          setIsBottomCockpitOpen((prev) => !prev);
+        }}
+        session={session}
+        deals={savedDeals}
+        onSelectDeal={(id) => switchSavedDeal(id)}
+        onUpdateCall1={updateCall1}
+        onUpdateQuestionnaireAnswer={updateQuestionnaireAnswer}
+        onUpdateStack={updateStack}
+        onOpenLeftCalculator={() => {
+          setIsBottomCockpitOpen(false);
+          setIsLeftDrawerOpen(true);
+        }}
+        onLockAndJumpToLoi={() => {
+          setStage(9, getUserInfo(), 'Locked stack from Live Call Cockpit; advancing to Stage 9 LOI');
+          setIsBottomCockpitOpen(false);
+          setRightDrawerTab('loi');
+          setIsRightDrawerOpen(true);
+        }}
+      />
+
+      {/* Center Workspace: Kanban Lifecycle Board + Unified Intake OR Metrics */}
+      <main className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 py-3.5 pb-12 space-y-3.5">
         {viewMode === 'kanban' && (
           <>
             {/* Single Unified Intake & Input Interface for Humans + AI Agents */}
@@ -330,11 +379,13 @@ export default function App() {
               onOpenLeftCalculator={(id) => {
                 switchSavedDeal(id);
                 setIsRightDrawerOpen(false);
+                setIsBottomCockpitOpen(false);
                 setIsLeftDrawerOpen(true);
               }}
               onOpenRightOutreach={(id, tab = 'outreach') => {
                 switchSavedDeal(id);
                 setIsLeftDrawerOpen(false);
+                setIsBottomCockpitOpen(false);
                 setRightDrawerTab(tab);
                 setIsRightDrawerOpen(true);
               }}
@@ -342,26 +393,10 @@ export default function App() {
                 switchSavedDeal(id);
                 setIsLeftDrawerOpen(false);
                 setIsRightDrawerOpen(false);
-                setViewMode('cockpit');
+                setIsBottomCockpitOpen(true);
               }}
             />
           </>
-        )}
-
-        {viewMode === 'cockpit' && (
-          <LiveCallCockpit
-            session={session}
-            onUpdateCall1={updateCall1}
-            onUpdateQuestionnaireAnswer={updateQuestionnaireAnswer}
-            onUpdateStack={updateStack}
-            onLockAndJumpToLoi={() => {
-              setStage(9, getUserInfo(), 'Locked stack from Live Call Cockpit; advancing to Stage 9 LOI');
-              setViewMode('kanban');
-              setRightDrawerTab('loi');
-              setIsRightDrawerOpen(true);
-            }}
-            onCloseCockpit={() => setViewMode('kanban')}
-          />
         )}
 
         {viewMode === 'metrics' && (
@@ -377,7 +412,7 @@ export default function App() {
       </main>
 
       {/* Quiet Terminal Footer */}
-      <footer className="border-t border-slate-900 bg-[#0b0d11] py-2 px-3 sm:px-5 text-[11px] font-mono text-slate-400">
+      <footer className="border-t border-slate-900 bg-[#0b0d11] py-2 pb-11 px-3 sm:px-5 text-[11px] font-mono text-slate-400">
         <div className="max-w-[1680px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-white">WeThree Deal Desk</span>
@@ -394,7 +429,7 @@ export default function App() {
             </span>
             <span className="text-slate-700">·</span>
             <span>
-              Cockpit <kbd className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300">C</kbd>
+              Bottom Drawer <kbd className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300">C</kbd> In-Call Cockpit
             </span>
             <span className="text-slate-700">·</span>
             <span>

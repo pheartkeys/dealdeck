@@ -18,7 +18,7 @@ import {
 import { googleSignIn, googleLogout } from '../services/workspaceService';
 import { User } from 'firebase/auth';
 
-export type WorkspaceViewMode = 'kanban' | 'cockpit' | 'metrics';
+export type WorkspaceViewMode = 'kanban' | 'metrics';
 
 interface NavbarProps {
   session: FullDealSession;
@@ -29,6 +29,8 @@ interface NavbarProps {
   onToggleLeftDrawer: () => void;
   isRightDrawerOpen: boolean;
   onToggleRightDrawer: () => void;
+  isBottomCockpitOpen: boolean;
+  onToggleBottomCockpit: () => void;
   isIntakeExpanded: boolean;
   onToggleIntakeExpanded: () => void;
   agentUnreadCount: number;
@@ -50,6 +52,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleLeftDrawer,
   isRightDrawerOpen,
   onToggleRightDrawer,
+  isBottomCockpitOpen,
+  onToggleBottomCockpit,
   isIntakeExpanded,
   onToggleIntakeExpanded,
   agentUnreadCount,
@@ -163,10 +167,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <button
             type="button"
-            onClick={() => onChangeViewMode('cockpit')}
-            title="Split-View Live In-Call Cockpit (Script + Real-Time Stack) [Shortcut: C]"
+            onClick={onToggleBottomCockpit}
+            title="Toggle Fullscreen-Width Bottom Drawer: Split-View Live In-Call Cockpit [Shortcut: C]"
             className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
-              viewMode === 'cockpit'
+              isBottomCockpitOpen
                 ? 'bg-emerald-400 text-slate-950 font-bold shadow-xs'
                 : 'text-emerald-300 hover:text-white'
             }`}
