@@ -8,6 +8,7 @@ import {
 import { Stage7Stack } from './Stage7Stack';
 import { Stage2Score } from './Stage2Score';
 import { Stage6Questionnaire } from './Stage6Questionnaire';
+import { resolveListingUrl } from '../services/dealStore';
 import {
   Calculator,
   X,
@@ -17,6 +18,7 @@ import {
   ChevronRight,
   ArrowRight,
   DollarSign,
+  ExternalLink,
 } from 'lucide-react';
 
 interface LeftCalculatorDrawerProps {
@@ -114,6 +116,16 @@ export const LeftCalculatorDrawer: React.FC<LeftCalculatorDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
+                <a
+                  href={resolveListingUrl(session.listing).url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open original property listing"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 text-xs font-mono flex items-center gap-1.5 transition-colors"
+                >
+                  <span>{resolveListingUrl(session.listing).label}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
                 <button
                   type="button"
                   onClick={onJumpToLoiInRightDrawer}

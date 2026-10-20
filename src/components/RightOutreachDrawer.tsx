@@ -14,6 +14,7 @@ import { Stage9Loi } from './Stage9Loi';
 import { Stage10TcHandoff } from './Stage10TcHandoff';
 import { Stage11Disposition } from './Stage11Disposition';
 import { saveRecordToGoogleSheet } from '../services/workspaceService';
+import { resolveListingUrl } from '../services/dealStore';
 import {
   Send,
   Phone,
@@ -32,6 +33,7 @@ import {
   ShieldAlert,
   FileSpreadsheet,
   Printer,
+  ExternalLink,
 } from 'lucide-react';
 
 export type RightDrawerTab = 'outreach' | 'scripts' | 'loi' | 'tc_dispo';
@@ -184,6 +186,16 @@ export const RightOutreachDrawer: React.FC<RightOutreachDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
+                <a
+                  href={resolveListingUrl(listing).url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open original property listing"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 text-xs font-mono flex items-center gap-1.5 transition-colors"
+                >
+                  <span>{resolveListingUrl(listing).label}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
                 <button
                   type="button"
                   onClick={onLaunchCockpit}

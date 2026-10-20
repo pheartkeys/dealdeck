@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FullDealSession } from '../types/deal';
-import { STAGE_NAMES } from '../services/dealStore';
+import { STAGE_NAMES, resolveListingUrl } from '../services/dealStore';
 import {
   Bot,
   Calculator,
@@ -15,6 +15,7 @@ import {
   Columns,
   LayoutGrid,
   UserCheck,
+  ExternalLink,
 } from 'lucide-react';
 
 interface KanbanBoardProps {
@@ -260,6 +261,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     const score = deal.scoring.totalScore;
                     const tier = deal.scoring.tier;
                     const equityPct = deal.scoring.equityPercent;
+                    const listingLink = resolveListingUrl(deal.listing);
 
                     return (
                       <article
@@ -327,11 +329,24 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                             </div>
                           </div>
 
-                          {/* Property Address & Location */}
+                          {/* Property Address, Location & Back-Link to Original Listing */}
                           <div>
-                            <h4 className="text-sm font-semibold text-white leading-snug group-hover:text-amber-300 transition-colors">
-                              {deal.listing.address}
-                            </h4>
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-sm font-semibold text-white leading-snug group-hover:text-amber-300 transition-colors">
+                                {deal.listing.address}
+                              </h4>
+                              <a
+                                href={listingLink.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                title={`Open original listing (${listingLink.url})`}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-amber-400/60 text-[10px] font-mono font-medium text-amber-300 hover:text-amber-200 transition-colors shrink-0"
+                              >
+                                <span>{listingLink.label}</span>
+                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                              </a>
+                            </div>
                             <div className="flex items-center justify-between text-[11px] text-slate-400 mt-0.5">
                               <span>
                                 {deal.listing.city}, {deal.listing.state} {deal.listing.zip}

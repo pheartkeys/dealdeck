@@ -5,6 +5,7 @@ import {
   StackData,
 } from '../types/deal';
 import { LiveCallCockpit } from './LiveCallCockpit';
+import { resolveListingUrl } from '../services/dealStore';
 import {
   PhoneCall,
   Phone,
@@ -17,6 +18,7 @@ import {
   Calculator,
   ShieldAlert,
   X,
+  ExternalLink,
 } from 'lucide-react';
 
 interface BottomCockpitDrawerProps {
@@ -173,6 +175,18 @@ export const BottomCockpitDrawer: React.FC<BottomCockpitDrawerProps> = ({
                     <span className="hidden sm:inline">FL 2-Party Consent: No Recording</span>
                   </div>
                 )}
+
+                {/* 1-Click Original Listing Back-Link */}
+                <a
+                  href={resolveListingUrl(listing).url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open original property listing"
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 text-xs font-mono flex items-center gap-1.5 transition-colors"
+                >
+                  <span className="hidden sm:inline">{resolveListingUrl(listing).label}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
 
                 {/* 1-Click Direct Phone Dial */}
                 <a

@@ -279,7 +279,7 @@ const SEEDED_LEADS: any[] = [
         'Confirm exact interest rate on the $142k underlying mortgage (seller mentioned ~3.125%)',
         'Verify if HOA has any rental or long-term occupancy caps',
       ],
-      sourceUrl: 'webhook://vapi-outbound-qualifier-v2',
+      sourceUrl: 'https://www.zillow.com/homedetails/7812-Oakwood-Hollow-Ln-Plano-TX-75024/sample',
     },
     agentMetadata: {
       sourceAgentName: 'Vapi Outbound Voice AI #04',
@@ -341,7 +341,7 @@ const SEEDED_LEADS: any[] = [
         'Verify if seller prefers lump-sum upfront cash wire ($130k precedent) vs monthly checks',
         'Confirm listing agent 3% commission agreement on HUD-1',
       ],
-      sourceUrl: 'webhook://langgraph-mls-terms-hunter',
+      sourceUrl: 'https://www.realtor.com/realestateandhomes-detail/2904-Timberline-Ridge-Rd-Branson-MO-65616/sample',
     },
     agentMetadata: {
       sourceAgentName: 'LangGraph MLS Terms Hunter',
@@ -402,7 +402,7 @@ const SEEDED_LEADS: any[] = [
         'Minimum acceptable cash down payment',
         'Interest rate on existing underlying note',
       ],
-      sourceUrl: 'webhook://n8n-zillow-keyword-monitor',
+      sourceUrl: 'https://www.zillow.com/homedetails/419-Cumberland-Crest-Dr-Franklin-TN-37064/sample',
     },
     agentMetadata: {
       sourceAgentName: 'n8n Zillow Keyword Monitor',
@@ -781,7 +781,22 @@ Return ONLY valid JSON matching this schema:
         'Verify exact senior mortgage payoff statement',
         'Confirm seller minimum walkaway cash requirement',
       ],
-    sourceUrl: body.sourceUrl || body.url || 'webhook://ai-agent-ingest',
+    sourceUrl:
+      body.sourceUrl ||
+      body.listingUrl ||
+      body.listing_url ||
+      body.zillowUrl ||
+      body.url ||
+      body.link ||
+      base.sourceUrl ||
+      `https://www.zillow.com/homes/${encodeURIComponent(
+        `${body.city ? rawAddr : parsedStreet} ${body.city || parsedCity || base.city || 'Tulsa'} ${(
+          body.state ||
+          parsedState ||
+          base.state ||
+          'OK'
+        ).toUpperCase()}`
+      )}_rb/`,
   };
 
   const scoreResult = computeServerMatrixScore(finalListing);

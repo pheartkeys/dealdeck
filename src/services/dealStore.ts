@@ -43,6 +43,44 @@ export const STANDARD_STAGE_CYCLE_DAYS: Record<number, number> = {
   11: 7,
 };
 
+export function resolveListingUrl(listing: PropertyListing): {
+  url: string;
+  label: string;
+  isDirectUrl: boolean;
+} {
+  const raw = (listing.sourceUrl || '').trim();
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+      let label = 'Original Listing';
+      if (host.includes('zillow')) label = 'Zillow Listing';
+      else if (host.includes('realtor')) label = 'Realtor.com';
+      else if (host.includes('redfin')) label = 'Redfin Listing';
+      else if (host.includes('crexi')) label = 'Crexi Listing';
+      else if (host.includes('mls')) label = 'MLS Listing';
+      else if (host.includes('fsbo')) label = 'FSBO Listing';
+      else if (host.includes('trulia')) label = 'Trulia Listing';
+      else if (host.includes('homes.com')) label = 'Homes.com';
+      return { url: raw, label, isDirectUrl: true };
+    } catch {
+      return { url: raw, label: 'Original Listing', isDirectUrl: true };
+    }
+  }
+
+  const slug = `${listing.address || ''} ${listing.city || ''} ${listing.state || ''} ${
+    listing.zip || ''
+  }`
+    .trim()
+    .replace(/[^a-zA-Z0-9\s-]/g, '')
+    .replace(/\s+/g, '-');
+  return {
+    url: `https://www.zillow.com/homes/${encodeURIComponent(slug)}_rb/`,
+    label: 'Original Listing',
+    isDirectUrl: false,
+  };
+}
+
 export function createInitialSession(
   initialListing?: PropertyListing,
   agentMetadata?: AgentIntakeMetadata,
