@@ -16,6 +16,8 @@ import {
   History,
   Bot,
   PhoneCall,
+  Download,
+  WifiOff,
 } from 'lucide-react';
 import { googleSignIn, googleLogout } from '../services/workspaceService';
 import { User } from 'firebase/auth';
@@ -43,6 +45,10 @@ interface NavbarProps {
   isAuditOpen?: boolean;
   onToggleAudit?: () => void;
   auditCount?: number;
+  canInstallPwa?: boolean;
+  isStandalonePwa?: boolean;
+  isOnline?: boolean;
+  onInstallPwa?: () => void;
 }
 
 const STAGES = [
@@ -82,6 +88,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   isAuditOpen = false,
   onToggleAudit,
   auditCount = 0,
+  canInstallPwa = false,
+  isStandalonePwa = false,
+  isOnline = true,
+  onInstallPwa,
 }) => {
   const [isSigningIn, setIsSigningIn] = React.useState(false);
 
@@ -125,6 +135,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-sm font-bold tracking-tight text-white whitespace-nowrap">
               WeThree Deal Desk
             </span>
+            {isStandalonePwa && (
+              <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                PWA
+              </span>
+            )}
+            {!isOnline && (
+              <span
+                title="Offline Mode: Local deal underwriting, scripts, and capital stack modeling remain 100% functional."
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-mono font-bold text-amber-300"
+              >
+                <WifiOff className="w-3 h-3 text-amber-400" />
+                <span className="hidden sm:inline">OFFLINE</span>
+              </span>
+            )}
           </div>
 
           <div className="h-4 w-px bg-slate-800 hidden sm:block" />
@@ -299,6 +323,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Printer className="w-3.5 h-3.5" />
             </button>
+
+            {/* Install PWA App Button */}
+            {canInstallPwa && !isStandalonePwa && onInstallPwa && (
+              <button
+                onClick={onInstallPwa}
+                title="Install WeThree Deal Desk as a Standalone Desktop / Mobile App"
+                className="p-1.5 sm:px-2 sm:py-1 rounded-md text-xs font-mono font-medium text-emerald-300 hover:text-white bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 transition-colors flex items-center gap-1 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="hidden xl:inline text-[11px]">Install App</span>
+              </button>
+            )}
 
             {/* New Property Intake */}
             <button

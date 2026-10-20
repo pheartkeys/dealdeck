@@ -22,6 +22,7 @@ import { StageFloatingActionButton } from './components/StageFloatingActionButto
 import { LiveCallCockpit } from './components/LiveCallCockpit';
 import { AgentInboxDrawer } from './components/AgentInboxDrawer';
 import { initAuth } from './services/workspaceService';
+import { usePwaStatus, syncAppBadge } from './services/pwaService';
 import { User } from 'firebase/auth';
 
 const STAGE_META = [
@@ -66,6 +67,7 @@ export default function App() {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [isIosInstallGuideOpen, setIsIosInstallGuideOpen] = useState(false);
 
   // Inbound AI Agent Lead Queue State
   const [agentLeads, setAgentLeads] = useState<InboundAgentLead[]>([]);
@@ -78,8 +80,10 @@ export default function App() {
       const res = await fetch('/api/v1/leads/queue');
       if (res.ok) {
         const data = await res.json();
+        const unread = data.unreadCount || 0;
         setAgentLeads(data.leads || []);
-        setAgentUnreadCount(data.unreadCount || 0);
+        setAgentUnreadCount(unread);
+        syncAppBadge(unread);
       }
     } catch (_) {
       // ignore network error
@@ -88,9 +92,40 @@ export default function App() {
     }
   }, []);
 
+  const { canInstall, isStandalone, isOnline, promptInstall } = usePwaStatus(fetchAgentQueue);
+
+  const handleInstallPwa = async () => {
+    const res = await promptInstall();
+    if (res === 'ios-guide') {
+      setIsIosInstallGuideOpen(true);
+    }
+  };
+
   useEffect(() => {
     fetchAgentQueue();
   }, [fetchAgentQueue]);
+
+  // Handle PWA App Shortcuts & Web Share Target deep links (?action=inbox|cockpit|new-deal, ?stage=7, ?url=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const stageParam = params.get('stage');
+    const sharedUrl = params.get('url') || params.get('text');
+
+    if (action === 'inbox') {
+      setIsAgentInboxOpen(true);
+    } else if (action === 'cockpit') {
+      setIsCockpitOpen(true);
+    } else if (action === 'new-deal' || sharedUrl) {
+      setIsNewModalOpen(true);
+    } else if (stageParam) {
+      const stg = Number(stageParam);
+      if (stg >= 1 && stg <= 11) {
+        setStage(stg);
+      }
+    }
+  }, [setStage]);
 
   // Keyboard shortcut 'c' (when not typing in an input) to toggle Live Call Cockpit
   useEffect(() => {
@@ -267,6 +302,10 @@ export default function App() {
         isAuditOpen={isAuditOpen}
         onToggleAudit={() => setIsAuditOpen(!isAuditOpen)}
         auditCount={session.stageTransitions?.length || 0}
+        canInstallPwa={canInstall}
+        isStandalonePwa={isStandalone}
+        isOnline={isOnline}
+        onInstallPwa={handleInstallPwa}
       />
 
       {/* Main Viewport Workspace */}
@@ -492,6 +531,39 @@ export default function App() {
           setStage(1);
         }}
       />
+
+      {/* iOS Safari Add to Home Screen Guide Modal */}
+      {isIosInstallGuideOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white font-mono">
+                Install WeThree Deal Desk on iOS
+              </h3>
+              <button
+                onClick={() => setIsIosInstallGuideOpen(false)}
+                className="text-slate-400 hover:text-white text-xs font-mono"
+              >
+                Close
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Install WeThree Deal Desk to your Home Screen for full-screen standalone operation, instant stage switching, and offline underwriting:
+            </p>
+            <ol className="text-xs text-slate-200 space-y-2 list-decimal list-inside font-mono bg-slate-950/80 p-3.5 rounded-lg border border-slate-800">
+              <li>Tap the browser <strong className="text-amber-400">Share</strong> button in the toolbar.</li>
+              <li>Scroll down and tap <strong className="text-amber-400">Add to Home Screen</strong>.</li>
+              <li>Tap <strong className="text-emerald-400">Add</strong> in the top-right corner.</li>
+            </ol>
+            <button
+              onClick={() => setIsIosInstallGuideOpen(false)}
+              className="w-full py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-colors"
+            >
+              Got It
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

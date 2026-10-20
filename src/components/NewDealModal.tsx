@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PropertyListing } from '../types/deal';
 import { SAMPLE_BENCHMARK_DEALS } from '../services/sampleDeals';
 import { X, Sparkles, Upload, FileText, Globe, Search, AlertCircle } from 'lucide-react';
@@ -21,6 +21,25 @@ export const NewDealModal: React.FC<NewDealModalProps> = ({
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedUrl = params.get('url');
+    const sharedText = params.get('text');
+    if (sharedUrl) {
+      setInputUrl(sharedUrl);
+      setActiveTab('url');
+    } else if (sharedText) {
+      if (/^https?:\/\//i.test(sharedText.trim())) {
+        setInputUrl(sharedText.trim());
+        setActiveTab('url');
+      } else {
+        setInputText(sharedText);
+        setActiveTab('text');
+      }
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -1,0 +1,89 @@
+{
+  "id": "/",
+  "name": "WeThree Deal Desk — Creative Finance Terminal",
+  "short_name": "WeThree Desk",
+  "description": "Creative-finance acquisition desk for WeThree taking properties from sourcing to disposition with underwriting, LOI generation, and deal staging.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": ["finance", "business", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI Agent Lead Inbox",
+      "short_name": "Agent Inbox",
+      "description": "Triage incoming seller-finance leads from Muse & scrapers",
+      "url": "/?action=inbox",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Live Call Cockpit",
+      "short_name": "Call Cockpit",
+      "description": "Open split-screen call script + real-time capital stack",
+      "url": "/?action=cockpit",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Stage 7 Stack Builder",
+      "short_name": "Stack Builder",
+      "description": "Jump directly to multi-scenario creative finance modeling",
+      "url": "/?stage=7",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "New Property Intake",
+      "short_name": "New Deal",
+      "description": "Ingest a new listing URL, screenshot, or text",
+      "url": "/?action=new-deal",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}
