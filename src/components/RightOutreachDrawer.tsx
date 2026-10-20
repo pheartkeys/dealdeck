@@ -13,7 +13,7 @@ import { Stage8Call2 } from './Stage8Call2';
 import { Stage9Loi } from './Stage9Loi';
 import { Stage10TcHandoff } from './Stage10TcHandoff';
 import { Stage11Disposition } from './Stage11Disposition';
-import { appendPipelineRow } from '../services/workspaceService';
+import { saveRecordToGoogleSheet } from '../services/workspaceService';
 import {
   Send,
   Phone,
@@ -119,8 +119,8 @@ export const RightOutreachDrawer: React.FC<RightOutreachDrawerProps> = ({
   const handleSyncToGoogleSheet = async () => {
     setSheetStatus('Syncing to Google Sheet...');
     try {
-      const res = await appendPipelineRow(session.pipelineRecord);
-      setSheetStatus(`Synced to Sheet (${res.spreadsheetUrl ? 'Open' : 'Done'})`);
+      const res = await saveRecordToGoogleSheet(session.pipelineRecord);
+      setSheetStatus(`Synced to Sheet (${res.url ? 'Open' : 'Done'})`);
     } catch (err: any) {
       setSheetStatus(err?.message || 'Connect Google Workspace in top bar first.');
     }

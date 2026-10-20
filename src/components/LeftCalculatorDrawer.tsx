@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { User } from 'firebase/auth';
 import {
   FullDealSession,
   StackData,
@@ -22,6 +23,7 @@ interface LeftCalculatorDrawerProps {
   isOpen: boolean;
   onToggle: () => void;
   session: FullDealSession;
+  currentUser?: User | null;
   onUpdateStack: (overrides: Partial<StackData>) => void;
   onUpdateCall1: (updates: Partial<Call1Data>) => void;
   onUpdateQuestionnaireAnswer: (questionId: string, answer: string) => void;
@@ -32,6 +34,7 @@ export const LeftCalculatorDrawer: React.FC<LeftCalculatorDrawerProps> = ({
   isOpen,
   onToggle,
   session,
+  currentUser = null,
   onUpdateStack,
   onUpdateCall1,
   onUpdateQuestionnaireAnswer,
@@ -222,6 +225,7 @@ export const LeftCalculatorDrawer: React.FC<LeftCalculatorDrawerProps> = ({
                   questionnaire={session.questionnaire}
                   onUpdateAnswer={onUpdateQuestionnaireAnswer}
                   onProceedToNext={() => setActiveTab('stack')}
+                  currentUser={currentUser}
                 />
               )}
             </div>

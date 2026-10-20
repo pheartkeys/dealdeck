@@ -259,6 +259,7 @@ export default function App() {
           setIsLeftDrawerOpen((prev) => !prev);
         }}
         session={session}
+        currentUser={currentUser}
         onUpdateStack={updateStack}
         onUpdateCall1={updateCall1}
         onUpdateQuestionnaireAnswer={updateQuestionnaireAnswer}
