@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   FullDealSession,
   PropertyListing,
@@ -30,23 +30,24 @@ export const STAGE_NAMES: Record<number, string> = {
 };
 
 export const STANDARD_STAGE_CYCLE_DAYS: Record<number, number> = {
-  1: 1, // Sourcing
-  2: 1, // Scoring
-  3: 1, // Pipeline Record
-  4: 2, // Contact Routing
-  5: 2, // Call 1 Fact-Finding
-  6: 2, // Seller Questionnaire
-  7: 1, // Capital Stack
-  8: 2, // Call 2 Pitch
-  9: 3, // LOI Generation
-  10: 2, // TC Handoff
-  11: 7, // Disposition
+  1: 1,
+  2: 1,
+  3: 1,
+  4: 2,
+  5: 2,
+  6: 2,
+  7: 1,
+  8: 2,
+  9: 3,
+  10: 2,
+  11: 7,
 };
 
 export function createInitialSession(
   initialListing?: PropertyListing,
   agentMetadata?: AgentIntakeMetadata,
-  customId?: string
+  customId?: string,
+  initialStage: number = 1
 ): FullDealSession {
   const listing = initialListing || SAMPLE_BENCHMARK_DEALS[0].listing;
   const scoring = calculateMatrixScore(listing);
@@ -96,6 +97,7 @@ export function createInitialSession(
     : null;
 
   const nowIso = new Date().toISOString();
+  const safeInitialStage = isHalted ? Math.min(initialStage, 2) : initialStage;
 
   const initialNotes: StickyNote[] = [
     ...(agentMetadata
@@ -131,14 +133,14 @@ export function createInitialSession(
     {
       id: 'stl-init',
       fromStage: null,
-      toStage: 1,
+      toStage: safeInitialStage,
       timestamp: new Date(Date.now() - 3600 * 1000 * 24 * (listing.dom > 2 ? 2 : 1)).toISOString(),
       userId: agentMetadata ? 'webhook@wethree.ai' : 'alex.vance@wethree.com',
       userName: agentMetadata ? agentMetadata.sourceAgentName : 'Alex Vance',
       userRole: agentMetadata ? 'Autonomous Intake Agent' : 'Acquisitions Specialist',
       action: agentMetadata
         ? `AI Agent Webhook Ingested (${agentMetadata.confidenceScore}% confidence) → Pre-scored ${scoring.totalScore}/10 (${scoring.tier})`
-        : 'Deal Ingested into Stage 1 (Sourcing & Triage)',
+        : `Deal Ingested into Stage ${safeInitialStage} (${STAGE_NAMES[safeInitialStage]})`,
       durationInPrevStageDays: 0,
       notes: agentMetadata?.transcriptSummary
         ? agentMetadata.transcriptSummary
@@ -151,10 +153,10 @@ export function createInitialSession(
   return {
     id: sessionId,
     createdAt: today,
-    currentStage: 1,
-    maxStageReached: agentMetadata ? 5 : 1,
+    currentStage: safeInitialStage,
+    maxStageReached: Math.max(agentMetadata ? 5 : 1, safeInitialStage),
     stageEnteredAt: {
-      1: nowIso,
+      [safeInitialStage]: nowIso,
     },
     stageDurationsDays: {
       1: 1,
@@ -241,8 +243,8 @@ export function createInitialSession(
     },
     tcHandoff: {
       projectedFeeTotal: 35000,
-      teamShare: 8750, // 25%
-      hkvShare: 26250, // 75%
+      teamShare: 8750,
+      hkvShare: 26250,
       tcEmailRecipient: 'tc@wethree.com',
       emailSubject: `[NEW CONTRACT HANDOFF] ${listing.address} — Executed LOI`,
       emailBody: `Hi TC Team,\n\nPlease open escrow for ${listing.address}.\nLOI has been agreed. Projected wholesale fee is $35,000 (Team: $8,750, Capital: $26,250).`,
@@ -268,75 +270,133 @@ export function createInitialSession(
   };
 }
 
-const STORAGE_KEY = 'wethree_deal_desk_active_session_v1';
-const SAVED_DEALS_KEY = 'wethree_deal_desk_saved_sessions_v1';
+function buildInitialSeededKanbanDeals(): FullDealSession[] {
+  const stageMap = [7, 4, 9, 2, 1];
+  return SAMPLE_BENCHMARK_DEALS.map((bm, idx) =>
+    createInitialSession(
+      bm.listing,
+      undefined,
+      `BM-10${idx + 1}`,
+      stageMap[idx] || 1
+    )
+  );
+}
+
+const STORAGE_KEY = 'wethree_deal_desk_active_session_v2';
+const SAVED_DEALS_KEY = 'wethree_deal_desk_kanban_sessions_v2';
 
 export function useDealSession() {
-  const [session, setSession] = useState<FullDealSession>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (!parsed.stickyNotes) parsed.stickyNotes = [];
-        if (!parsed.stageEnteredAt) parsed.stageEnteredAt = { [parsed.currentStage || 1]: new Date().toISOString() };
-        if (!parsed.stageDurationsDays) parsed.stageDurationsDays = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 1, 7: 1, 8: 1, 9: 2, 10: 1, 11: 3 };
-        if (!parsed.stageTransitions || !Array.isArray(parsed.stageTransitions) || parsed.stageTransitions.length === 0) {
-          parsed.stageTransitions = [
-            {
-              id: 'stl-init',
-              fromStage: null,
-              toStage: parsed.currentStage || 1,
-              timestamp: parsed.stageEnteredAt?.[parsed.currentStage || 1] || new Date().toISOString(),
-              userId: 'alex.vance@wethree.com',
-              userName: 'Alex Vance',
-              userRole: 'Acquisitions Specialist',
-              action: `Deal active at Stage ${parsed.currentStage || 1} (${STAGE_NAMES[parsed.currentStage || 1] || 'Sourcing'})`,
-              durationInPrevStageDays: 0,
-              notes: 'Audit lifecycle baseline registered.',
-            },
-          ];
-        }
-        return parsed;
-      }
-    } catch (_) {}
-    return createInitialSession();
-  });
-
   const [savedDeals, setSavedDeals] = useState<FullDealSession[]>(() => {
     try {
       const raw = localStorage.getItem(SAVED_DEALS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (_) {}
-    return [];
+    return buildInitialSeededKanbanDeals();
+  });
+
+  const [session, setSession] = useState<FullDealSession>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.listing) return parsed;
+      }
+    } catch (_) {}
+    return buildInitialSeededKanbanDeals()[0];
   });
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
       setSavedDeals((prev) => {
-        const filtered = prev.filter(
-          (d) => d.id !== session.id && d.listing.address !== session.listing.address
+        const idx = prev.findIndex(
+          (d) => d.id === session.id || d.listing.address === session.listing.address
         );
-        const updated = [session, ...filtered].slice(0, 12);
-        localStorage.setItem(SAVED_DEALS_KEY, JSON.stringify(updated));
-        return updated;
+        let updated: FullDealSession[];
+        if (idx >= 0) {
+          updated = [...prev];
+          updated[idx] = session;
+        } else {
+          updated = [session, ...prev];
+        }
+        localStorage.setItem(SAVED_DEALS_KEY, JSON.stringify(updated.slice(0, 40)));
+        return updated.slice(0, 40);
       });
     } catch (_) {}
   }, [session]);
 
-  const updateListing = (newListing: PropertyListing, agentMetadata?: AgentIntakeMetadata) => {
-    const newSession = createInitialSession(newListing, agentMetadata);
+  const syncAgentLeadsIntoPipeline = useCallback((agentLeads: InboundAgentLead[]) => {
+    if (!Array.isArray(agentLeads) || agentLeads.length === 0) return;
+    setSavedDeals((prev) => {
+      const next = [...prev];
+      let changed = false;
+      for (const lead of agentLeads) {
+        if (lead.status === 'dismissed') continue;
+        const exists = next.some(
+          (d) =>
+            d.id === lead.id ||
+            d.listing.address.toLowerCase() === lead.listing.address.toLowerCase()
+        );
+        if (!exists) {
+          const initialStg = lead.status === 'claimed' ? 5 : 1;
+          const newDeal = createInitialSession(
+            lead.listing,
+            lead.agentMetadata,
+            lead.id,
+            initialStg
+          );
+          next.unshift(newDeal);
+          changed = true;
+        }
+      }
+      if (changed) {
+        try {
+          localStorage.setItem(SAVED_DEALS_KEY, JSON.stringify(next.slice(0, 40)));
+        } catch (_) {}
+      }
+      return changed ? next.slice(0, 40) : prev;
+    });
+  }, []);
+
+  const updateListing = (
+    newListing: PropertyListing,
+    agentMetadata?: AgentIntakeMetadata,
+    targetStage: number = 1
+  ) => {
+    const newSession = createInitialSession(
+      newListing,
+      agentMetadata,
+      undefined,
+      targetStage
+    );
     setSession(newSession);
   };
 
   const ingestAgentLead = (lead: InboundAgentLead, targetStage: number = 5) => {
-    const newSession = createInitialSession(lead.listing, lead.agentMetadata, lead.id);
-    const validStage = newSession.isHalted ? 2 : targetStage;
-    newSession.currentStage = validStage;
-    newSession.maxStageReached = Math.max(newSession.maxStageReached, validStage);
+    const existing = savedDeals.find(
+      (d) =>
+        d.id === lead.id ||
+        d.listing.address.toLowerCase() === lead.listing.address.toLowerCase()
+    );
+    if (existing) {
+      const validStage = existing.isHalted ? 2 : targetStage;
+      const updated: FullDealSession = {
+        ...existing,
+        currentStage: validStage,
+        maxStageReached: Math.max(existing.maxStageReached, validStage),
+      };
+      setSession(updated);
+      return;
+    }
+    const newSession = createInitialSession(
+      lead.listing,
+      lead.agentMetadata,
+      lead.id,
+      targetStage
+    );
     setSession(newSession);
   };
 
@@ -347,62 +407,96 @@ export function useDealSession() {
     }
   };
 
-  const setStage = (
-    stageNumber: number,
+  const moveDealCard = (
+    dealId: string,
+    targetStage: number,
     userInfo?: { name?: string; email?: string; role?: string },
     transitionNote?: string
   ) => {
-    if (stageNumber < 1 || stageNumber > 11) return;
-    if (session.isHalted && stageNumber > 2) {
-      return;
-    }
-    if (session.scoring.tier === 'Secondary' && stageNumber > 8) {
-      return;
-    }
+    if (targetStage < 1 || targetStage > 11) return;
 
-    setSession((prev) => {
-      const nowIso = new Date().toISOString();
-      const currentEntered = prev.stageEnteredAt[stageNumber] || nowIso;
-      let updatedTransitions = prev.stageTransitions || [];
+    setSavedDeals((prev) => {
+      const updated = prev.map((deal) => {
+        if (deal.id !== dealId) return deal;
+        const safeStage =
+          deal.isHalted && targetStage > 2
+            ? 2
+            : deal.scoring.tier === 'Secondary' && targetStage > 8
+            ? 8
+            : targetStage;
 
-      if (prev.currentStage !== stageNumber) {
-        const prevStageNum = prev.currentStage;
-        const prevDuration = prev.stageDurationsDays?.[prevStageNum] ?? 1;
+        if (deal.currentStage === safeStage) return deal;
+
+        const nowIso = new Date().toISOString();
+        const prevStageNum = deal.currentStage;
+        const prevDuration = deal.stageDurationsDays?.[prevStageNum] ?? 1;
         const uName = userInfo?.name || 'Alex Vance';
         const uEmail = userInfo?.email || 'alex.vance@wethree.com';
-        const uRole = userInfo?.role || (stageNumber >= 9 ? 'Senior Acquisition Underwriter' : 'Acquisitions Specialist');
-        const isAdvancing = stageNumber > prevStageNum;
+        const uRole = userInfo?.role || 'Acquisitions Specialist';
+        const isAdvancing = safeStage > prevStageNum;
 
         const actionText = isAdvancing
-          ? `Advanced deal: Stage ${prevStageNum} (${STAGE_NAMES[prevStageNum]}) → Stage ${stageNumber} (${STAGE_NAMES[stageNumber]})`
-          : `Re-routed deal: Stage ${prevStageNum} (${STAGE_NAMES[prevStageNum]}) → Stage ${stageNumber} (${STAGE_NAMES[stageNumber]})`;
+          ? `Moved card: Stage ${prevStageNum} (${STAGE_NAMES[prevStageNum]}) → Stage ${safeStage} (${STAGE_NAMES[safeStage]})`
+          : `Moved card back: Stage ${prevStageNum} (${STAGE_NAMES[prevStageNum]}) → Stage ${safeStage} (${STAGE_NAMES[safeStage]})`;
 
         const newLog: StageTransitionLog = {
           id: `trans-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           fromStage: prevStageNum,
-          toStage: stageNumber,
+          toStage: safeStage,
           timestamp: nowIso,
           userId: uEmail,
           userName: uName,
           userRole: uRole,
           action: actionText,
           durationInPrevStageDays: prevDuration,
-          notes: transitionNote || (isAdvancing ? `Stage ${prevStageNum} milestone completed. Dwell time: ${prevDuration}d.` : `Returned to Stage ${stageNumber} for additional verification.`),
+          notes:
+            transitionNote ||
+            `Kanban lifecycle stage updated to Stage ${safeStage} (${STAGE_NAMES[safeStage]}).`,
         };
-        updatedTransitions = [newLog, ...updatedTransitions];
-      }
 
-      return {
-        ...prev,
-        currentStage: stageNumber,
-        maxStageReached: Math.max(prev.maxStageReached, stageNumber),
-        stageEnteredAt: {
-          ...prev.stageEnteredAt,
-          [stageNumber]: currentEntered,
-        },
-        stageTransitions: updatedTransitions,
-      };
+        const nextDeal: FullDealSession = {
+          ...deal,
+          currentStage: safeStage,
+          maxStageReached: Math.max(deal.maxStageReached, safeStage),
+          stageEnteredAt: {
+            ...deal.stageEnteredAt,
+            [safeStage]: deal.stageEnteredAt[safeStage] || nowIso,
+          },
+          stageTransitions: [newLog, ...(deal.stageTransitions || [])],
+        };
+
+        if (session.id === dealId) {
+          setSession(nextDeal);
+        }
+        return nextDeal;
+      });
+
+      try {
+        localStorage.setItem(SAVED_DEALS_KEY, JSON.stringify(updated));
+      } catch (_) {}
+      return updated;
     });
+  };
+
+  const removeDealCard = (dealId: string) => {
+    setSavedDeals((prev) => {
+      const remaining = prev.filter((d) => d.id !== dealId);
+      try {
+        localStorage.setItem(SAVED_DEALS_KEY, JSON.stringify(remaining));
+      } catch (_) {}
+      if (session.id === dealId && remaining.length > 0) {
+        setSession(remaining[0]);
+      }
+      return remaining;
+    });
+  };
+
+  const setStage = (
+    stageNumber: number,
+    userInfo?: { name?: string; email?: string; role?: string },
+    transitionNote?: string
+  ) => {
+    moveDealCard(session.id, stageNumber, userInfo, transitionNote);
   };
 
   const addAuditTransitionLog = (
@@ -503,8 +597,10 @@ export function useDealSession() {
   const updateCall1 = (updates: Partial<Call1Data>) => {
     setSession((prev) => {
       const nextCall1 = { ...prev.call1, ...updates };
-      // If discoveredDebt changed during Call 1, sync to listing, rescore Matrix, and recalculate Stack!
-      if (updates.discoveredDebt !== undefined && updates.discoveredDebt !== prev.listing.underlyingDebt) {
+      if (
+        updates.discoveredDebt !== undefined &&
+        updates.discoveredDebt !== prev.listing.underlyingDebt
+      ) {
         const nextListing: PropertyListing = {
           ...prev.listing,
           underlyingDebt: updates.discoveredDebt,
@@ -516,7 +612,8 @@ export function useDealSession() {
         });
         const isHalted = nextScoring.disqualified || nextScoring.tier === 'Dead';
         const haltReason = nextScoring.disqualified
-          ? nextScoring.disqualificationReason || 'Disqualified under WeThree underwriting rules.'
+          ? nextScoring.disqualificationReason ||
+            'Disqualified under WeThree underwriting rules.'
           : nextScoring.tier === 'Dead'
           ? 'Matrix Score is 4 or less (Dead Lead).'
           : null;
@@ -532,7 +629,10 @@ export function useDealSession() {
           pipelineRecord: {
             ...prev.pipelineRecord,
             estDebtPayoff: updates.discoveredDebt,
-            equityPercent: nextScoring.equityPercent !== null ? `${nextScoring.equityPercent}%` : 'unknown',
+            equityPercent:
+              nextScoring.equityPercent !== null
+                ? `${nextScoring.equityPercent}%`
+                : 'unknown',
             matrixScore: nextScoring.totalScore,
             tier: nextScoring.tier,
           },
@@ -575,7 +675,10 @@ export function useDealSession() {
     setSession,
     updateListing,
     ingestAgentLead,
+    syncAgentLeadsIntoPipeline,
     switchSavedDeal,
+    moveDealCard,
+    removeDealCard,
     setStage,
     updateStageDuration,
     addAuditTransitionLog,

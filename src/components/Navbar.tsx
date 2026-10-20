@@ -1,93 +1,61 @@
 import React from 'react';
 import { FullDealSession } from '../types/deal';
-import { SAMPLE_BENCHMARK_DEALS } from '../services/sampleDeals';
-import { STANDARD_STAGE_CYCLE_DAYS } from '../services/dealStore';
+import { STAGE_NAMES } from '../services/dealStore';
 import {
   Building2,
-  CheckCircle2,
-  AlertOctagon,
-  Sparkles,
-  LogOut,
-  FileSpreadsheet,
+  Calculator,
+  Send,
+  PhoneCall,
+  Columns,
   BarChart3,
   Printer,
-  StickyNote,
-  Clock,
-  History,
-  Bot,
-  PhoneCall,
   Download,
   WifiOff,
+  LogOut,
+  FileSpreadsheet,
+  Plus,
 } from 'lucide-react';
 import { googleSignIn, googleLogout } from '../services/workspaceService';
 import { User } from 'firebase/auth';
 
+export type WorkspaceViewMode = 'kanban' | 'cockpit' | 'metrics';
+
 interface NavbarProps {
   session: FullDealSession;
-  savedDeals?: FullDealSession[];
-  onSelectStage: (stage: number) => void;
-  onSelectBenchmark: (id: string) => void;
-  onSwitchSavedDeal?: (id: string) => void;
+  totalDealsCount: number;
+  viewMode: WorkspaceViewMode;
+  onChangeViewMode: (mode: WorkspaceViewMode) => void;
+  isLeftDrawerOpen: boolean;
+  onToggleLeftDrawer: () => void;
+  isRightDrawerOpen: boolean;
+  onToggleRightDrawer: () => void;
+  isIntakeExpanded: boolean;
+  onToggleIntakeExpanded: () => void;
+  agentUnreadCount: number;
   currentUser: User | null;
   onAuthChange: (user: User | null) => void;
-  onOpenNewModal: () => void;
-  isDashboardOpen: boolean;
-  onToggleDashboard: () => void;
-  isCockpitOpen?: boolean;
-  onToggleCockpit?: () => void;
-  isAgentInboxOpen?: boolean;
-  onToggleAgentInbox?: () => void;
-  agentUnreadCount?: number;
   onOpenPrintModal: () => void;
-  isNotesOpen: boolean;
-  onToggleNotes: () => void;
-  notesCount: number;
-  isAuditOpen?: boolean;
-  onToggleAudit?: () => void;
-  auditCount?: number;
   canInstallPwa?: boolean;
   isStandalonePwa?: boolean;
   isOnline?: boolean;
   onInstallPwa?: () => void;
 }
 
-const STAGES = [
-  { num: 1, name: 'Source', milestone: 'Sourcing & Triage' },
-  { num: 2, name: 'Score', milestone: 'Sourcing & Triage' },
-  { num: 3, name: 'Record', milestone: 'Fact-Finding & Outreach' },
-  { num: 4, name: 'Contact', milestone: 'Fact-Finding & Outreach' },
-  { num: 5, name: 'Call 1', milestone: 'Fact-Finding & Outreach' },
-  { num: 6, name: 'Questions', milestone: 'Structure & Negotiation' },
-  { num: 7, name: 'Stack', milestone: 'Structure & Negotiation' },
-  { num: 8, name: 'Call 2', milestone: 'Structure & Negotiation' },
-  { num: 9, name: 'LOI', milestone: 'Contract & Disposition' },
-  { num: 10, name: 'TC Handoff', milestone: 'Contract & Disposition' },
-  { num: 11, name: 'Disposition', milestone: 'Contract & Disposition' },
-];
-
 export const Navbar: React.FC<NavbarProps> = ({
   session,
-  savedDeals = [],
-  onSelectStage,
-  onSelectBenchmark,
-  onSwitchSavedDeal,
+  totalDealsCount,
+  viewMode,
+  onChangeViewMode,
+  isLeftDrawerOpen,
+  onToggleLeftDrawer,
+  isRightDrawerOpen,
+  onToggleRightDrawer,
+  isIntakeExpanded,
+  onToggleIntakeExpanded,
+  agentUnreadCount,
   currentUser,
   onAuthChange,
-  onOpenNewModal,
-  isDashboardOpen,
-  onToggleDashboard,
-  isCockpitOpen = false,
-  onToggleCockpit,
-  isAgentInboxOpen = false,
-  onToggleAgentInbox,
-  agentUnreadCount = 0,
   onOpenPrintModal,
-  isNotesOpen,
-  onToggleNotes,
-  notesCount,
-  isAuditOpen = false,
-  onToggleAudit,
-  auditCount = 0,
   canInstallPwa = false,
   isStandalonePwa = false,
   isOnline = true,
@@ -112,24 +80,29 @@ export const Navbar: React.FC<NavbarProps> = ({
     onAuthChange(null);
   };
 
-  const currentStage = session.currentStage;
-  const isDisqualified = session.scoring.disqualified;
-  const isDead = session.scoring.tier === 'Dead';
-  const isSecondary = session.scoring.tier === 'Secondary';
-
-  const currentStageDays = session.stageDurationsDays?.[currentStage] ?? 1;
-  const standardCycleDays = STANDARD_STAGE_CYCLE_DAYS[currentStage] ?? 2;
-  const isStageExceeded = currentStageDays > standardCycleDays;
-  const isStageApproaching = currentStageDays === standardCycleDays;
-
   return (
-    <header className="sticky top-0 z-40 bg-slate-950/98 backdrop-blur-md border-b border-slate-800/90 shadow-md">
-      {/* Primary Terminal Command Row */}
-      <div className="w-full px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 lg:gap-6 border-b border-slate-900">
-        {/* Left: Brand Identity & Active Deal Context */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+    <header className="sticky top-0 z-40 bg-[#0b0d11]/95 backdrop-blur-md border-b border-slate-800/90 shadow-md">
+      <div className="w-full px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        {/* Left: Constant Left Drawer Trigger (Deal Calculator & Stack) + Brand + Active Card Context */}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onToggleLeftDrawer}
+            title="Toggle Left Drawer: Deal Calculator & Stack Builder [Shortcut: [ ]"
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold flex items-center gap-1.5 border transition-all cursor-pointer shrink-0 ${
+              isLeftDrawerOpen
+                ? 'bg-[#e5a93c] text-slate-950 border-amber-300 shadow-sm'
+                : 'bg-[#11151d] hover:bg-slate-800 text-amber-300 border-amber-400/30'
+            }`}
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Calc & Stack</span>
+          </button>
+
+          <div className="h-4 w-px bg-slate-800 hidden sm:block" />
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-md bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-400">
               <Building2 className="w-4 h-4" />
             </div>
             <span className="text-sm font-bold tracking-tight text-white whitespace-nowrap">
@@ -151,282 +124,163 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          <div className="h-4 w-px bg-slate-800 hidden sm:block" />
-
-          {/* Active Target Deal Selector (Supports Workspace History + Benchmarks) */}
-          <div className="flex items-center gap-2">
-            <select
-              value=""
-              onChange={(e) => {
-                const val = e.target.value;
-                if (!val) return;
-                if (val.startsWith('saved:') && onSwitchSavedDeal) {
-                  onSwitchSavedDeal(val.replace('saved:', ''));
-                } else {
-                  onSelectBenchmark(val);
-                }
-              }}
-              title="Switch Active Target Deal"
-              className="bg-slate-900 hover:bg-slate-850 border border-slate-700/80 rounded-md px-2.5 py-1 text-slate-200 text-xs font-mono font-medium focus:outline-none focus:border-amber-400 transition-colors max-w-[180px] sm:max-w-[240px] md:max-w-[300px] truncate cursor-pointer"
-            >
-              <option value="" disabled>
-                {session.listing.address} ({session.listing.city}, {session.listing.state})
-              </option>
-              {savedDeals.length > 1 && (
-                <optgroup label="Recent Workspace & AI Agent Leads">
-                  {savedDeals.map((d) => (
-                    <option key={d.id} value={`saved:${d.id}`}>
-                      [{d.id}] {d.listing.address} ({d.listing.city}, {d.listing.state}) — Stg {d.currentStage}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label="Benchmark Calibration Files">
-                {SAMPLE_BENCHMARK_DEALS.map((deal) => (
-                  <option key={deal.id} value={deal.id}>
-                    {deal.name}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-
-            {/* Quick Metrics Unboxed Text */}
-            <div className="hidden xl:flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-400">
-              <span className="text-white font-semibold">${(session.listing.askingPrice / 1000).toFixed(0)}k</span>
-              <span className="text-slate-600">·</span>
-              <span>{session.listing.dom}d DOM</span>
-              <span className="text-slate-600">·</span>
-              <span className={`font-semibold ${session.scoring.tier === 'Tier 1' ? 'text-emerald-400' : session.scoring.tier === 'Secondary' ? 'text-amber-400' : 'text-rose-400'}`}>
-                {session.scoring.totalScore}/10 ({session.scoring.tier})
-              </span>
-            </div>
+          {/* Active Card Context Pill */}
+          <div className="hidden xl:flex items-center gap-2 pl-2 border-l border-slate-800 text-xs font-mono tabular-nums text-slate-300 truncate max-w-[380px]">
+            <span className="text-slate-500">Active:</span>
+            <span className="text-white font-medium truncate">{session.listing.address}</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#11151d] border border-slate-800 text-[10px] text-amber-300">
+              Stg {session.currentStage}: {STAGE_NAMES[session.currentStage]}
+            </span>
           </div>
         </div>
 
-        {/* Center / Right: Stage Velocity, Live Call Cockpit, Agent Inbox & Utility Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Live Call Cockpit Toggle Button */}
-          {onToggleCockpit && (
-            <button
-              onClick={onToggleCockpit}
-              title="Toggle Split-Screen Live Call Cockpit (Script + Battlecards + Real-Time Stack) [Shortcut: C]"
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 border whitespace-nowrap ${
-                isCockpitOpen
-                  ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold shadow-sm'
-                  : 'bg-slate-900 text-emerald-400 hover:text-white hover:bg-slate-800 border-slate-800'
-              }`}
-            >
-              <PhoneCall className="w-3.5 h-3.5" />
-              <span className="font-mono text-[11px]">
-                {isCockpitOpen ? 'Exit Cockpit' : 'Call Cockpit'}
-              </span>
-            </button>
-          )}
-
-          {/* AI Agent Inbox Drawer Trigger */}
-          {onToggleAgentInbox && (
-            <button
-              onClick={onToggleAgentInbox}
-              title="Open AI Agent Lead Intake Queue & Webhook Simulator"
-              className={`p-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 border whitespace-nowrap ${
-                isAgentInboxOpen
-                  ? 'bg-amber-400 text-slate-950 border-amber-400 font-bold shadow-sm'
-                  : 'bg-slate-900 text-slate-200 hover:text-white hover:bg-slate-800 border-slate-800'
-              }`}
-            >
-              <Bot className={`w-3.5 h-3.5 ${isAgentInboxOpen ? 'text-slate-950' : 'text-amber-400'}`} />
-              <span className="hidden sm:inline font-mono text-[11px]">Agent Inbox</span>
-              {agentUnreadCount > 0 && (
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-mono tabular-nums leading-none ${
-                    isAgentInboxOpen
-                      ? 'bg-slate-950 text-amber-400 font-bold'
-                      : 'bg-amber-400 text-slate-950 font-bold'
-                  }`}
-                >
-                  {agentUnreadCount}
-                </span>
-              )}
-            </button>
-          )}
-
+        {/* Center: Primary Workspace Switcher (Kanban Board vs Split-View Call Cockpit vs Metrics) */}
+        <nav
+          aria-label="Primary Workspace View"
+          className="inline-flex items-center bg-[#11151d] p-1 rounded-xl border border-slate-800"
+        >
           <button
-            onClick={onToggleAudit}
-            title={`Lead has spent ${currentStageDays} days in Stage ${currentStage} (Target cycle: ${standardCycleDays}d). Click to view lifecycle & audit history.`}
-            className={`hidden lg:flex px-2.5 py-1 rounded-md items-center gap-1.5 border transition-all text-xs font-mono tabular-nums ${
-              isStageExceeded
-                ? 'bg-rose-950/60 border-rose-500/80 text-rose-300 hover:bg-rose-900/60 shadow-sm'
-                : isStageApproaching
-                ? 'bg-amber-950/50 border-amber-500/60 text-amber-300 hover:bg-amber-900/50'
-                : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-850'
+            type="button"
+            onClick={() => onChangeViewMode('kanban')}
+            className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+              viewMode === 'kanban'
+                ? 'bg-[#e5a93c] text-slate-950 font-bold shadow-xs'
+                : 'text-slate-300 hover:text-white'
             }`}
           >
-            <Clock className={`w-3.5 h-3.5 ${isStageExceeded ? 'text-rose-400' : 'text-amber-400'}`} />
-            <span className="font-semibold">{currentStageDays}d</span>
+            <Columns className="w-3.5 h-3.5" />
+            <span>Kanban Board</span>
+            <span
+              className={`px-1.5 py-0.2 rounded text-[10px] font-mono tabular-nums ${
+                viewMode === 'kanban'
+                  ? 'bg-slate-950/20 text-slate-950 font-bold'
+                  : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              {totalDealsCount}
+            </span>
           </button>
 
-          {/* Right Icon Actions Cluster */}
-          <div className="flex items-center gap-1">
-            {/* Toggle Performance Dashboard */}
-            <button
-              onClick={onToggleDashboard}
-              title={isDashboardOpen ? 'Return to Active Deal Workspace' : 'Open Acquisitions Performance Dashboard'}
-              className={`p-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 border ${
-                isDashboardOpen
-                  ? 'bg-violet-600 text-white border-violet-500 shadow-sm'
-                  : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800 border-slate-800'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden xl:inline font-mono text-[11px]">{isDashboardOpen ? 'Deal' : 'Metrics'}</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('cockpit')}
+            title="Split-View Live In-Call Cockpit (Script + Real-Time Stack) [Shortcut: C]"
+            className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+              viewMode === 'cockpit'
+                ? 'bg-emerald-400 text-slate-950 font-bold shadow-xs'
+                : 'text-emerald-300 hover:text-white'
+            }`}
+          >
+            <PhoneCall className="w-3.5 h-3.5" />
+            <span>In-Call Cockpit</span>
+          </button>
 
-            {/* Sticky Notes Edge Drawer Trigger */}
-            <button
-              onClick={onToggleNotes}
-              title="Open Deal Sticky Notes Scratchpad"
-              className={`relative p-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 border ${
-                isNotesOpen
-                  ? 'bg-amber-400 text-slate-950 border-amber-400 font-bold shadow-sm'
-                  : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800 border-slate-800'
-              }`}
-            >
-              <StickyNote className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden xl:inline font-mono text-[11px]">Notes</span>
-              {notesCount > 0 && (
-                <span className={`px-1 py-0.2 rounded text-[10px] font-mono tabular-nums leading-none ${isNotesOpen ? 'bg-slate-950 text-amber-400 font-bold' : 'bg-slate-800 text-amber-300'}`}>
-                  {notesCount}
-                </span>
-              )}
-            </button>
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('metrics')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+              viewMode === 'metrics'
+                ? 'bg-slate-800 text-white font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Metrics</span>
+          </button>
+        </nav>
 
-            {/* Stage Audit Trail Drawer Trigger */}
-            {onToggleAudit && (
-              <button
-                onClick={onToggleAudit}
-                title="View Stage Transition Timeline Audit Log"
-                className={`relative p-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1 border ${
-                  isAuditOpen
-                    ? 'bg-sky-600 text-white border-sky-500 font-bold shadow-sm'
-                    : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800 border-slate-800'
-                }`}
-              >
-                <History className="w-3.5 h-3.5 text-sky-400" />
-              </button>
+        {/* Right: Unified Intake Trigger + Utility + Constant Right Drawer Trigger (Outreach & LOI) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Unified Human + AI Lead Intake Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              if (viewMode !== 'kanban') onChangeViewMode('kanban');
+              onToggleIntakeExpanded();
+            }}
+            title="Open Unified Human + AI Lead Intake Studio"
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium flex items-center gap-1.5 border transition-colors cursor-pointer ${
+              isIntakeExpanded
+                ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
+                : 'bg-[#11151d] hover:bg-slate-800 text-slate-200 border-slate-800'
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden lg:inline">Lead Intake</span>
+            {agentUnreadCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded bg-[#e5a93c] text-slate-950 text-[10px] font-bold tabular-nums">
+                {agentUnreadCount} AI
+              </span>
             )}
+          </button>
 
-            {/* Print Deal Dossier PDF */}
+          {/* Print Deal Dossier PDF */}
+          <button
+            type="button"
+            onClick={onOpenPrintModal}
+            title="Generate / Print Deal Dossier PDF"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white bg-[#11151d] hover:bg-slate-800 border border-slate-800 transition-colors cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Install PWA App Button */}
+          {canInstallPwa && !isStandalonePwa && onInstallPwa && (
             <button
-              onClick={onOpenPrintModal}
-              title="Generate / Print Deal Dossier PDF"
-              className="p-1.5 rounded-md text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors"
+              type="button"
+              onClick={onInstallPwa}
+              title="Install WeThree Deal Desk as a Standalone Desktop / Mobile App"
+              className="p-1.5 sm:px-2 sm:py-1.5 rounded-lg text-xs font-mono font-medium text-emerald-300 hover:text-white bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 transition-colors flex items-center gap-1 whitespace-nowrap cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden xl:inline text-[11px]">Install</span>
             </button>
+          )}
 
-            {/* Install PWA App Button */}
-            {canInstallPwa && !isStandalonePwa && onInstallPwa && (
-              <button
-                onClick={onInstallPwa}
-                title="Install WeThree Deal Desk as a Standalone Desktop / Mobile App"
-                className="p-1.5 sm:px-2 sm:py-1 rounded-md text-xs font-mono font-medium text-emerald-300 hover:text-white bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/40 transition-colors flex items-center gap-1 whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="hidden xl:inline text-[11px]">Install App</span>
-              </button>
-            )}
-
-            {/* New Property Intake */}
+          {/* Google Workspace Authentication */}
+          {currentUser ? (
             <button
-              onClick={onOpenNewModal}
-              title="Ingest New Listing / Deal Intake"
-              className="px-2.5 py-1 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-md transition-colors shadow-sm flex items-center gap-1 shrink-0 whitespace-nowrap"
+              type="button"
+              onClick={handleLogout}
+              title={`Connected as ${currentUser.email || 'Operator'}. Click to disconnect.`}
+              className="flex items-center gap-1 bg-[#11151d] hover:bg-slate-800 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-300 transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-              <span className="hidden sm:inline">New Deal</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="hidden 2xl:inline truncate max-w-[90px]">
+                {currentUser.email?.split('@')[0]}
+              </span>
+              <LogOut className="w-3 h-3 text-slate-500" />
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogin}
+              disabled={isSigningIn}
+              title="Connect Google Workspace (Docs, Sheets, Drive)"
+              className="p-1.5 rounded-lg text-emerald-400 bg-[#11151d] hover:bg-slate-800 border border-slate-800 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+            </button>
+          )}
 
-            {/* Google Workspace Authentication */}
-            {currentUser ? (
-              <button
-                onClick={handleLogout}
-                title={`Connected as ${currentUser.email || 'Operator'}. Click to disconnect.`}
-                className="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-md px-2 py-1 text-[11px] text-slate-300 transition-colors"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="hidden xl:inline truncate max-w-[100px]">{currentUser.email?.split('@')[0]}</span>
-                <LogOut className="w-3 h-3 text-slate-500" />
-              </button>
-            ) : (
-              <button
-                onClick={handleLogin}
-                disabled={isSigningIn}
-                title="Connect Google Workspace (Docs, Sheets, Drive)"
-                className="p-1.5 rounded-md text-emerald-400 bg-slate-900 hover:bg-slate-800 border border-slate-800 transition-colors"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <div className="h-4 w-px bg-slate-800 hidden sm:block" />
+
+          {/* Constant Right Drawer Trigger (Outreach, Calls, Texts, Scripts & LOI) */}
+          <button
+            type="button"
+            onClick={onToggleRightDrawer}
+            title="Toggle Right Drawer: Outreach, Calls, SMS, Scripts & LOI [Shortcut: ] ]"
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold flex items-center gap-1.5 border transition-all cursor-pointer shrink-0 ${
+              isRightDrawerOpen
+                ? 'bg-sky-400 text-slate-950 border-sky-300 shadow-sm'
+                : 'bg-[#11151d] hover:bg-slate-800 text-sky-300 border-sky-400/30'
+            }`}
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Outreach & LOI</span>
+          </button>
         </div>
       </div>
-
-      {/* Unified 11-Stage Compact Stepper Bar (Single Persistent Controller) */}
-      <nav aria-label="Acquisitions Stage Stepper" className="w-full bg-slate-950 overflow-x-auto scrollbar-none py-1.5 px-3 sm:px-6">
-        <div className="flex items-center gap-1 min-w-max">
-          {STAGES.map((stg) => {
-            const isCurrent = session.currentStage === stg.num;
-            const isCompleted = session.maxStageReached >= stg.num && !isCurrent;
-
-            // Halting checks
-            let isLocked = false;
-            let lockedTooltip = `Stage ${stg.num}: ${stg.name} (${stg.milestone})`;
-
-            if ((isDisqualified || isDead) && stg.num > 2) {
-              isLocked = true;
-              lockedTooltip = 'Pipeline halted at Stage 2: Disqualified under underwriting matrix';
-            } else if (isSecondary && stg.num > 8) {
-              isLocked = true;
-              lockedTooltip = 'Secondary Tier halts after Stage 8: Bulk nurture only';
-            }
-
-            return (
-              <button
-                key={stg.num}
-                onClick={() => !isLocked && onSelectStage(stg.num)}
-                disabled={isLocked}
-                title={lockedTooltip}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono transition-all whitespace-nowrap ${
-                  isCurrent
-                    ? 'bg-amber-400 text-slate-950 font-bold shadow-sm ring-1 ring-amber-300'
-                    : isLocked
-                    ? 'bg-slate-900/40 text-slate-600 cursor-not-allowed border border-transparent'
-                    : isCompleted
-                    ? 'bg-slate-900 hover:bg-slate-850 text-slate-200 border border-slate-800'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900 border border-transparent'
-                }`}
-              >
-                {isLocked ? (
-                  <AlertOctagon className="w-3.5 h-3.5 text-rose-500/70" />
-                ) : isCompleted ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <span
-                    className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] font-bold ${
-                      isCurrent
-                        ? 'bg-slate-950 text-amber-400'
-                        : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {stg.num}
-                  </span>
-                )}
-                <span className="font-sans text-[11px] font-medium">{stg.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
     </header>
   );
 };
