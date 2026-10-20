@@ -1,0 +1,110 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: leads, inbound_leads
+// Document ID: {leadId} (e.g. AG-901)
+// Fields:
+//   - id: string (optional, <= 200 chars) - Lead identifier
+//   - ingestedAt: string | timestamp (optional) - Ingestion timestamp
+//   - status: string (required, enum: ['unread', 'claimed', 'dismissed']) - Queue triage status
+//   - matrixScore: number (optional, 0-100) - Computed WeThree underwriting matrix score
+//   - tier: string (optional, enum: ['Tier 1', 'Secondary', 'Dead']) - Underwriting tier
+//   - disqualified: bool (optional) - Whether lead triggered a hard disqualifier
+//   - disqualificationReason: string | null (optional, <= 2000 chars) - Disqualification explanation
+//   - listing: map (required, <= 100 keys) - PropertyListing payload
+//   - agentMetadata: map (optional, <= 50 keys) - AgentIntakeMetadata payload from Muse / scrapers / voice AI
+//
+// Collection: deals
+// Document ID: {dealId} (e.g. LD-101)
+// Fields:
+//   - id: string (optional, <= 200 chars) - Deal session ID
+//   - createdAt: string | timestamp (optional) - Creation date
+//   - currentStage: number (optional, 1-11) - Active workflow stage
+//   - listing: map (optional) - PropertyListing details
+//   - scoring: map (optional) - ScoreBreakdown details
+//   - stack: map (optional) - Capital stack parameters
+//   - [FullDealSession fields]: bounded map (<= 50 top-level keys)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidLeadStatus(status) {
+      return status is string && status in ['unread', 'claimed', 'dismissed'];
+    }
+
+    // Domain Validator for Inbound AI Agent Leads (used in both create and update)
+    function isValidLead(data) {
+      return data is map &&
+        data.keys().size() <= 30 &&
+        'status' in data &&
+        isValidLeadStatus(data.status) &&
+        'listing' in data &&
+        data.listing is map &&
+        data.listing.size() <= 100 &&
+        (!('id' in data) || (data.id is string && data.id.size() <= 200)) &&
+        (!('ingestedAt' in data) || (data.ingestedAt is string && data.ingestedAt.size() <= 100) || data.ingestedAt is timestamp) &&
+        (!('matrixScore' in data) || (data.matrixScore is number && data.matrixScore >= 0 && data.matrixScore <= 100)) &&
+        (!('tier' in data) || (data.tier is string && data.tier in ['Tier 1', 'Secondary', 'Dead'])) &&
+        (!('disqualified' in data) || data.disqualified is bool) &&
+        (!('disqualificationReason' in data) || data.disqualificationReason == null || (data.disqualificationReason is string && data.disqualificationReason.size() <= 2000)) &&
+        (!('agentMetadata' in data) || (data.agentMetadata is map && data.agentMetadata.size() <= 50));
+    }
+
+    // Domain Validator for FullDealSession documents (used in both create and update)
+    function isValidDeal(data) {
+      return data is map &&
+        data.keys().size() <= 50 &&
+        (!('id' in data) || (data.id is string && data.id.size() <= 200)) &&
+        (!('currentStage' in data) || (data.currentStage is number && data.currentStage >= 1 && data.currentStage <= 11));
+    }
+
+    // ===============================================================
+    // Lead Intake Queues (/leads and /inbound_leads)
+    // ===============================================================
+
+    match /leads/{leadId} {
+      allow read: if true;
+      allow create, update: if isValidLead(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /inbound_leads/{leadId} {
+      allow read: if true;
+      allow create, update: if isValidLead(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    // ===============================================================
+    // Active Deal Sessions (/deals)
+    // ===============================================================
+
+    match /deals/{dealId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidDeal(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
